@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DutyRem — Church Duty Reminder System</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════
+     HEADER
+     ══════════════════════════════════════════════════════════ -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🔔</div>
+    DutyRem<span>&nbsp;Admin</span>
+  </div>
+  <div class="header-right">
+    <span class="vonage-badge">⚡ VONAGE SMS</span>
+    <div id="api-status" class="api-status api-status--unconfigured" title="Vonage API not configured">
+      <span class="status-dot"></span> Not Configured
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="showToast('Signed out')">Sign Out</button>
+  </div>
+</header>
+
+<!-- ══════════════════════════════════════════════════════════
+     APP SHELL
+     ══════════════════════════════════════════════════════════ -->
+<div class="app">
+
+  <!-- ── SIDEBAR ────────────────────────────────────────── -->
+  <nav>
+    <div class="nav-section-label">Main</div>
+    <div class="nav-item active" onclick="navigate('dashboard', this)"><span class="icon">📊</span> Dashboard</div>
+    <div class="nav-item" onclick="navigate('anchors', this)"><span class="icon">🧑‍💼</span> Anchors</div>
+    <div class="nav-item" onclick="navigate('reminders', this)"><span class="icon">📨</span> Reminders</div>
+    <div class="nav-item" onclick="navigate('schedule', this)"><span class="icon">🗓</span> Schedule</div>
+    <div class="nav-divider"></div>
+    <div class="nav-section-label">Settings</div>
+    <div class="nav-item" onclick="navigate('frequency', this)"><span class="icon">⏱</span> Frequency</div>
+    <div class="nav-item" onclick="navigate('vonage', this)"><span class="icon">⚙️</span> Server Info</div>
+  </nav>
+
+  <!-- ── MAIN CONTENT ──────────────────────────────────── -->
+  <main>
+
+    <!-- ════════════════════════════════════════════════════
+         PAGE: DASHBOARD
+         ════════════════════════════════════════════════════ -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-header">
+        <h1>Dashboard</h1>
+        <p>Overview of reminders, anchor status, and SMS delivery</p>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Anchors</div>
+          <div class="stat-value" id="stat-anchors">5</div>
+          <div class="stat-sub">Registered this session</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">SMS Sent</div>
+          <div class="stat-value" id="stat-sent">0</div>
+          <div class="stat-sub">via Vonage API</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">SMS Failed</div>
+          <div class="stat-value" id="stat-failed">0</div>
+          <div class="stat-sub warn" id="stat-failed-sub">All clear</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Next Scheduled</div>
+          <div class="stat-value" id="stat-next" style="font-size:1.1rem;padding-top:6px">—</div>
+          <div class="stat-sub warn" id="stat-next-sub">No active schedule</div>
+        </div>
+      </div>
+
+      <!-- Vonage Config Warning Banner -->
+      <div id="config-warning" class="callout callout--warn">
+        ⚠️ <strong>Vonage API not configured.</strong> Go to <a href="#" onclick="navigate('vonage', document.querySelector('[onclick*=vonage]'))">Vonage Config</a> and enter your API Key, Secret, and Sender ID before sending any SMS.
+      </div>
+
+      <div class="card">
+        <div class="card-title">📬 SMS Send Log</div>
+        <table>
+          <thead>
+            <tr><th>Anchor</th><th>Phone</th><th>Message Preview</th><th>Sent At</th><th>Status</th></tr>
+          </thead>
+          <tbody id="send-log">
+            <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:2rem">No messages sent yet this session.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div><!-- /dashboard -->
+
+
+    <!-- ════════════════════════════════════════════════════
+         PAGE: ANCHORS
+         ════════════════════════════════════════════════════ -->
+    <div class="page" id="page-anchors">
+      <div class="page-header">
+        <h1>Anchors</h1>
+        <p>Add and manage church program anchors</p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">➕ Add New Anchor</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Full Name</label>
+            <input type="text" id="anchor-name" placeholder="e.g. Adaeze Okonkwo">
+          </div>
+          <div class="form-group">
+            <label>Phone (with country code, no + or spaces)</label>
+            <input type="tel" id="anchor-phone" placeholder="2348012345678">
+          </div>
+          <div class="form-group">
+            <label>Program Role</label>
+            <input type="text" id="anchor-role" placeholder="e.g. Praise & Worship Lead">
+          </div>
+          <div class="form-group">
+            <label>Service Day</label>
+            <select id="anchor-day">
+              <option>Sunday</option>
+              <option>Wednesday</option>
+              <option>Friday</option>
+              <option>Saturday</option>
+              <option>All Days</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Status</label>
+            <select id="anchor-status">
+              <option>Active</option>
+              <option>On Leave</option>
+              <option>Inactive</option>
+            </select>
+          </div>
+        </div>
+        <br>
+        <button class="btn btn-primary" onclick="addAnchor()">➕ Add Anchor</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">👥 All Anchors</div>
+        <table>
+          <thead>
+            <tr><th>Name</th><th>Role</th><th>Phone</th><th>Service Day</th><th>Status</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="anchor-table"></tbody>
+        </table>
+        <p id="no-anchors" class="empty-state">No anchors yet. Add one above.</p>
+      </div>
+    </div><!-- /anchors -->
+
+
+    <!-- ════════════════════════════════════════════════════
+         PAGE: REMINDERS
+         ════════════════════════════════════════════════════ -->
+    <div class="page" id="page-reminders">
+      <div class="page-header">
+        <h1>Reminders</h1>
+        <p>Compose and send SMS reminders to anchors via Vonage</p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">✏️ Compose Message</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Send To</label>
+            <select id="msg-target">
+              <option value="all">All Active Anchors</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Template</label>
+            <select id="msg-template" onchange="applyTemplate()">
+              <option value="custom">Custom Message</option>
+              <option value="sunday">Sunday Service Reminder</option>
+              <option value="wednesday">Wednesday Service Reminder</option>
+              <option value="special">Special Programme Alert</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label>
+              Message Body
+              <small style="color:var(--gold)"> — use {name}, {role}, {day}, {time} · max 160 chars</small>
+            </label>
+            <textarea id="msg-body" oninput="updateCharCount()" maxlength="160">Hi {name}, this is a reminder that you are anchoring {role} this Sunday at 9:00 AM. Please arrive 30 minutes early. God bless! — DutyRem</textarea>
+            <div class="char-counter"><span id="char-count">0</span> / 160</div>
+          </div>
+        </div>
+        <br>
+        <div class="actions">
+          <button class="btn btn-primary" id="send-btn" onclick="sendReminders()">🚀 Send via Vonage SMS</button>
+          <button class="btn btn-ghost" onclick="previewSMS()">👁 Preview</button>
+        </div>
+        <div id="send-progress" class="send-progress hidden">
+          <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+          <p id="progress-label">Sending…</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📋 Saved Templates</div>
+        <table>
+          <thead>
+            <tr><th>Template</th><th>Target</th><th>Message Preview</th><th>Actions</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Sunday Service Reminder</strong></td>
+              <td>All Anchors</td>
+              <td style="color:var(--muted);font-size:.8rem">Hi {name}, reminder for Sunday at 9:00 AM…</td>
+              <td><button class="btn btn-sm btn-ghost" onclick="loadTemplate('sunday')">Load</button></td>
+            </tr>
+            <tr>
+              <td><strong>Wednesday Service Reminder</strong></td>
+              <td>All Anchors</td>
+              <td style="color:var(--muted);font-size:.8rem">Hi {name}, reminder for Wednesday service…</td>
+              <td><button class="btn btn-sm btn-ghost" onclick="loadTemplate('wednesday')">Load</button></td>
+            </tr>
+            <tr>
+              <td><strong>Special Programme Alert</strong></td>
+              <td>All Anchors</td>
+              <td style="color:var(--muted);font-size:.8rem">Hi {name}, please note a special programme…</td>
+              <td><button class="btn btn-sm btn-ghost" onclick="loadTemplate('special')">Load</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div><!-- /reminders -->
+
+
+    <!-- ════════════════════════════════════════════════════
+         PAGE: SCHEDULE
+         ════════════════════════════════════════════════════ -->
+    <div class="page" id="page-schedule">
+      <div class="page-header">
+        <h1>Schedule</h1>
+        <p>Set recurring auto-reminders — runs in-browser while the app is open</p>
+      </div>
+
+      <div class="callout callout--info">
+        💡 <strong>How it works:</strong> DutyRem uses the browser's scheduler to fire reminders at the configured day and time. For 24/7 scheduling without keeping the browser open, deploy the <code>backend/server.js</code> Node.js relay server to a host like Railway or Render.
+      </div>
+      <br>
+
+      <div class="card">
+        <div class="card-title">➕ Add Schedule</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Label</label>
+            <input type="text" id="sched-label" placeholder="e.g. Sunday Morning Reminder">
+          </div>
+          <div class="form-group">
+            <label>Template</label>
+            <select id="sched-template">
+              <option value="sunday">Sunday Service Reminder</option>
+              <option value="wednesday">Wednesday Service Reminder</option>
+              <option value="special">Special Programme Alert</option>
+              <option value="custom">Custom (current message)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Day of Week</label>
+            <select id="sched-day">
+              <option value="0">Sunday</option>
+              <option value="1">Monday</option>
+              <option value="2">Tuesday</option>
+              <option value="3">Wednesday</option>
+              <option value="4">Thursday</option>
+              <option value="5">Friday</option>
+              <option value="6">Saturday</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Send Time (local)</label>
+            <input type="time" id="sched-time" value="08:00">
+          </div>
+        </div>
+        <br>
+        <button class="btn btn-primary" onclick="addSchedule()">📅 Add Schedule</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🗓 Active Schedules</div>
+        <div id="schedule-list">
+          <p class="empty-state">No schedules yet. Add one above.</p>
+        </div>
+      </div>
+    </div><!-- /schedule -->
+
+
+    <!-- ════════════════════════════════════════════════════
+         PAGE: FREQUENCY
+         ════════════════════════════════════════════════════ -->
+    <div class="page" id="page-frequency">
+      <div class="page-header">
+        <h1>Reminder Frequency</h1>
+        <p>Control how far in advance reminders are sent before each service</p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">⏱ Advance Notice</div>
+        <div class="freq-grid" id="freq-grid">
+          <div class="freq-option" onclick="setFreq(this,'1 Day Before')">
+            <span class="freq-value">1</span><span class="freq-label">Day Before</span>
+          </div>
+          <div class="freq-option selected" onclick="setFreq(this,'2 Days Before')">
+            <span class="freq-value">2</span><span class="freq-label">Days Before</span>
+          </div>
+          <div class="freq-option" onclick="setFreq(this,'3 Days Before')">
+            <span class="freq-value">3</span><span class="freq-label">Days Before</span>
+          </div>
+          <div class="freq-option" onclick="setFreq(this,'1 Week Before')">
+            <span class="freq-value">7</span><span class="freq-label">Days Before</span>
+          </div>
+        </div>
+
+        <div class="card-title" style="margin-top:1rem">🕐 Default Send Time</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Time</label>
+            <input type="time" value="08:00" id="freq-time">
+          </div>
+          <div class="form-group">
+            <label>Repeat</label>
+            <select id="freq-repeat">
+              <option>Once</option>
+              <option>Twice (day-of at 7 AM too)</option>
+              <option>Three times</option>
+            </select>
+          </div>
+        </div>
+        <br>
+        <button class="btn btn-primary" onclick="saveFreq()">💾 Save Frequency</button>
+      </div>
+    </div><!-- /frequency -->
+
+
+    <!-- ════════════════════════════════════════════════════
+         PAGE: VONAGE CONFIG
+         ════════════════════════════════════════════════════ -->
+    <div class="page" id="page-vonage">
+      <div class="page-header">
+        <h1>Vonage Configuration</h1>
+        <p>Connect DutyRem to Vonage SMS API — credentials stored in your browser only</p>
+      </div>
+
+      <div class="callout callout--info">
+        🔑 Find your <strong>API Key</strong> and <strong>API Secret</strong> on the <a href="https://dashboard.nexmo.com" target="_blank">Vonage Dashboard</a> under your account name. Your credentials are never sent anywhere except directly to Vonage.
+      </div>
+      <br>
+
+      <div class="card">
+        <div class="card-title">⚙️ API Credentials</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Vonage API Key</label>
+            <input type="text" id="cfg-apikey" placeholder="e.g. a1b2c3d4" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label>Vonage API Secret</label>
+            <input type="password" id="cfg-apisecret" placeholder="Your API secret" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label>Sender ID / From Number</label>
+            <input type="text" id="cfg-from" placeholder="DutyRem  or  +2347012345678">
+          </div>
+          <div class="form-group">
+            <label>Relay Server URL <small style="color:var(--muted)">(optional — for CORS bypass)</small></label>
+            <input type="url" id="cfg-relay" placeholder="https://your-relay.railway.app/send-sms">
+          </div>
+        </div>
+        <br>
+        <div class="actions">
+          <button class="btn btn-primary" onclick="saveConfig()">💾 Save Credentials</button>
+          <button class="btn btn-ghost" onclick="testConnection()">🧪 Test Connection</button>
+          <button class="btn btn-danger btn-sm" onclick="clearConfig()">🗑 Clear</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">☁️ How DutyRem Sends SMS</div>
+
+        <div class="arch">
+          <div class="arch-node">
+            <div class="arch-icon amber">🖥️</div>
+            <div class="arch-label">DutyRem UI</div>
+            <div class="arch-sub">Browser / S3</div>
+          </div>
+          <div class="arch-arrow">→</div>
+          <div class="arch-node">
+            <div class="arch-icon blue">🔀</div>
+            <div class="arch-label">Relay Server</div>
+            <div class="arch-sub">Node.js (optional)</div>
+          </div>
+          <div class="arch-arrow">→</div>
+          <div class="arch-node">
+            <div class="arch-icon purple">⚡</div>
+            <div class="arch-label">Vonage API</div>
+            <div class="arch-sub">rest.nexmo.com</div>
+          </div>
+          <div class="arch-arrow">→</div>
+          <div class="arch-node">
+            <div class="arch-icon green">📱</div>
+            <div class="arch-label">Anchor Phone</div>
+            <div class="arch-sub">SMS Received</div>
+          </div>
+        </div>
+
+        <div class="callout callout--warn" style="margin-top:1rem">
+          ⚠️ <strong>CORS Note:</strong> Browsers block direct calls to <code>rest.nexmo.com</code>. You have two options:<br>
+          <strong>Option A (Recommended):</strong> Deploy the included <code>backend/server.js</code> relay and enter its URL above.<br>
+          <strong>Option B:</strong> Use a Vonage SDK in a backend you already run (Node, PHP, Python, etc.).
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📦 Relay Server (backend/server.js)</div>
+        <p style="color:var(--muted);font-size:.85rem;margin-bottom:1rem">A minimal Express server that forwards SMS requests from DutyRem to Vonage. Deploy free on <a href="https://railway.app" target="_blank">Railway</a> or <a href="https://render.com" target="_blank">Render</a>.</p>
+        <div class="code-block">
+          <pre id="server-code"></pre>
+        </div>
+        <br>
+        <button class="btn btn-ghost btn-sm" onclick="copyServerCode()">📋 Copy Server Code</button>
+      </div>
+    </div><!-- /vonage -->
+
+  </main>
+</div><!-- /.app -->
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Preview Modal -->
+<div id="modal-overlay" class="modal-overlay hidden" onclick="closeModal()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <span>📱 SMS Preview</span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="sms-bubble-wrap">
+        <div class="sms-bubble" id="modal-preview-text"></div>
+      </div>
+      <p class="modal-meta" id="modal-meta"></p>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
